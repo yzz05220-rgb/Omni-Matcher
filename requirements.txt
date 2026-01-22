@@ -1,0 +1,11 @@
+flask
+pillow
+numpy
+scikit-image
+scipy
+torch
+torchvision
+ftfy
+regex
+tqdm
+git+https://github.com/openai/CLIP.git

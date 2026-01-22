@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拖拽式配对工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: #2a2a2a;
+            border-bottom: 2px solid #444;
+        }
+
+        .toolbar h1 {
+            font-size: 20px;
+        }
+
+        .toolbar-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+        }
+
+        .btn-secondary {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #0b7dda;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e68900;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            padding: 10px;
+            height: calc(100vh - 60px);
+        }
+
+        .panel {
+            background: #2a2a2a;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 10px 15px;
+            background: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .panel-header .count {
+            background: #444;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 8px;
+            align-content: start;
+        }
+
+        .panel-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .panel-content::-webkit-scrollbar-track {
+            background: #1a1a1a;
+        }
+
+        .panel-content::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+
+        .image-card {
+            position: relative;
+            background: #333;
+            border-radius: 6px;
+            overflow: hidden;
+            cursor: grab;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .image-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .image-card.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .image-card.drag-over {
+            border-color: #4CAF50;
+            box-shadow: 0 0 15px rgba(76, 175, 80, 0.5);
+        }
+
+        .image-card.matched {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .image-card.low-sim {
+            border-color: #f44336;
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .image-card .filename {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.8);
+            padding: 4px 6px;
+            font-size: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .image-card .match-number {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            background: #4CAF50;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .image-card .similarity {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: rgba(0,0,0,0.8);
+            color: #FFA500;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .matched-pair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding: 8px;
+            background: #333;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .matched-pair-content {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 10px;
+        }
+
+        .pair-images {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .pair-image {
+            position: relative;
+            background: #444;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .pair-image img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .pair-image .label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            padding: 4px;
+            font-size: 10px;
+            text-align: center;
+        }
+
+        .pair-info {
+            padding: 8px;
+            background: #444;
+            border-radius: 4px;
+        }
+
+        .pair-number {
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pair-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .pair-actions button {
+            padding: 3px 8px;
+            font-size: 11px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .btn-unmatch {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-edit {
+            background: #2196F3;
+            color: white;
+        }
+
+        .annotation-edit {
+            margin-top: 8px;
+        }
+
+        .annotation-edit label {
+            font-size: 11px;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .annotation-edit textarea {
+            width: 100%;
+            min-height: 50px;
+            padding: 5px;
+            border: 1px solid #555;
+            border-radius: 4px;
+            background: #222;
+            color: #fff;
+            font-size: 11px;
+            resize: vertical;
+        }
+
+        .similarity-indicator {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            margin-left: 8px;
+        }
+
+        .sim-high {
+            background: #4CAF50;
+        }
+
+        .sim-medium {
+            background: #FFA500;
+        }
+
+        .sim-low {
+            background: #f44336;
+        }
+
+        .upload-zone {
+            border: 2px dashed #555;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-zone:hover {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.1);
+        }
+
+        .upload-zone.dragover {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.2);
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 20px;
+            padding: 8px 15px;
+            background: #333;
+            font-size: 12px;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #4CAF50;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #2a2a2a;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 15px;
+        }
+
+        .modal-body {
+            margin-bottom: 20px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .cross-verify-results {
+            max-height: 300px;
+            overflow-y: auto;
+            background: #1a1a1a;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+
+        .verify-item {
+            background: #333;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .verify-item.high-conf {
+            border-left: 3px solid #4CAF50;
+        }
+
+        .verify-item.low-conf {
+            border-left: 3px solid #f44336;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #888;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <h1>拖拽式配对工具</h1>
+        <div class="toolbar-buttons">
+            <button class="btn btn-primary" onclick="loadAutoMatch()">加载自动匹配</button>
+            <button class="btn btn-secondary" onclick="crossVerify()">交叉验证低相似度</button>
+            <button class="btn btn-warning" onclick="downloadPackage()">下载文件包</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- 左侧：原图面板 -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>原始图片</span>
+                <span class="count" id="sourceCount">0</span>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">未配对: <span class="stat-value" id="unmatchedSource">0</span></div>
+            </div>
+            <div class="panel-content" id="sourceGrid"
+                 ondrop="handleDrop(event, 'source')"
+                 ondragover="handleDragOver(event)">
+                <div class="empty-state">
+                    <p>点击"加载自动匹配"开始</p>
+                    <p style="font-size: 12px; margin-top: 10px;">或上传图片文件</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 中间：已配对面板 -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>已配对</span>
+                <span class="count" id="matchedCount">0</span>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">高相似度: <span class="stat-value" id="highSimCount">0</span></div>
+                <div class="stat-item">中相似度: <span class="stat-value" id="mediumSimCount">0</span></div>
+                <div class="stat-item">低相似度: <span class="stat-value" id="lowSimCount">0</span></div>
+            </div>
+            <div class="panel-content" id="matchedGrid"
+                 style="display: flex; flex-direction: column; grid-template-columns: none;">
+                <div class="empty-state">
+                    <p>暂无配对</p>
+                    <p style="font-size: 12px; margin-top: 10px;">拖拽左侧图片到右侧图片进行配对</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：效果图面板 -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>效果图片</span>
+                <span class="count" id="targetCount">0</span>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">未配对: <span class="stat-value" id="unmatchedTarget">0</span></div>
+            </div>
+            <div class="panel-content" id="targetGrid"
+                 ondrop="handleDrop(event, 'target')"
+                 ondragover="handleDragOver(event)">
+                <div class="empty-state">
+                    <p>等待加载...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 交叉验证结果弹窗 -->
+    <div class="modal" id="verifyModal">
+        <div class="modal-content">
+            <h2>交叉验证结果</h2>
+            <div class="modal-body" id="verifyBody"></div>
+            <div class="cross-verify-results" id="verifyResults"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeVerifyModal()">关闭</button>
+                <button class="btn btn-primary" onclick="applyVerifySuggestions()">应用建议</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sourceImages = [];
+        let targetImages = [];
+        let matchedPairs = [];
+        let matchNumber = 51;
+        let draggedElement = null;
+        let draggedType = null;
+
+        // 加载自动匹配结果
+        async function loadAutoMatch() {
+            try {
+                const response = await fetch('./matched_pairs_auto_50_pairs.json');
+                const data = await response.json();
+
+                // 获取所有文件
+                const sourceList = await fetch('./处理后原图/list.json').then(r => r.json());
+                const targetList = await fetch('./处理后效果图/list.json').then(r => r.json());
+
+                // 创建图片映射
+                const sourceMap = new Map();
+                sourceList.forEach(file => {
+                    const id = `source_${Math.random().toString(36).substr(2, 9)}`;
+                    sourceMap.set(file, { id, file, path: `./处理后原图/${file}`, matched: false });
+                });
+
+                const targetMap = new Map();
+                targetList.forEach(file => {
+                    const id = `target_${Math.random().toString(36).substr(2, 9)}`;
+                    targetMap.set(file, { id, file, path: `./处理后效果图/${file}`, matched: false });
+                });
+
+                // 处理自动匹配结果
+                matchedPairs = [];
+                sourceImages = [];
+                targetImages = [];
+
+                data.forEach((match, index) => {
+                    const sourceFile = match.start.split('/').pop();
+                    const targetFile = match.end.split('/').pop();
+
+                    const sourceImg = sourceMap.get(sourceFile);
+                    const targetImg = targetMap.get(targetFile);
+
+                    if (sourceImg && targetImg) {
+                        sourceImg.matched = true;
+                        targetImg.matched = true;
+
+                        matchedPairs.push({
+                            number: matchNumber + index,
+                            source: sourceImg,
+                            target: targetImg,
+                            annotation: match.annotation || '无我',
+                            similarity: match.similarity_score
+                        });
+                    }
+                });
+
+                // 未配对的图片
+                sourceMap.forEach(img => {
+                    if (!img.matched) sourceImages.push(img);
+                });
+
+                targetMap.forEach(img => {
+                    if (!img.matched) targetImages.push(img);
+                });
+
+                renderAll();
+                alert(`成功加载 ${matchedPairs.length} 对配对！\n未配对原图: ${sourceImages.length}\n未配对效果图: ${targetImages.length}`);
+
+            } catch (error) {
+                console.error('加载失败:', error);
+                alert('加载失败！请确保已运行自动匹配脚本。');
+            }
+        }
+
+        // 渲染所有面板
+        function renderAll() {
+            renderSourceGrid();
+            renderTargetGrid();
+            renderMatchedGrid();
+            updateStats();
+        }
+
+        // 渲染原图面板
+        function renderSourceGrid() {
+            const grid = document.getElementById('sourceGrid');
+            document.getElementById('sourceCount').textContent = sourceImages.length + matchedPairs.filter(p => p.source).length;
+
+            if (sourceImages.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><p>所有原图已配对</p></div>';
+                return;
+            }
+
+            grid.innerHTML = sourceImages.map(img => `
+                <div class="image-card"
+                     draggable="true"
+                     data-type="source"
+                     data-id="${img.id}"
+                     ondragstart="handleDragStart(event)"
+                     ondragend="handleDragEnd(event)">
+                    <img src="${img.path}" loading="lazy">
+                    <div class="filename">${img.file}</div>
+                </div>
+            `).join('');
+        }
+
+        // 渲染效果图面板
+        function renderTargetGrid() {
+            const grid = document.getElementById('targetGrid');
+            document.getElementById('targetCount').textContent = targetImages.length + matchedPairs.filter(p => p.target).length;
+
+            if (targetImages.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><p>所有效果图已配对</p></div>';
+                return;
+            }
+
+            grid.innerHTML = targetImages.map(img => `
+                <div class="image-card"
+                     draggable="true"
+                     data-type="target"
+                     data-id="${img.id}"
+                     ondragstart="handleDragStart(event)"
+                     ondragend="handleDragEnd(event)">
+                    <img src="${img.path}" loading="lazy">
+                    <div class="filename">${img.file}</div>
+                </div>
+            `).join('');
+        }
+
+        // 渲染已配对面板
+        function renderMatchedGrid() {
+            const grid = document.getElementById('matchedGrid');
+            document.getElementById('matchedCount').textContent = matchedPairs.length;
+
+            if (matchedPairs.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><p>暂无配对</p></div>';
+                return;
+            }
+
+            grid.innerHTML = matchedPairs.map(pair => {
+                const simPercent = (pair.similarity * 100).toFixed(0);
+                const simClass = pair.similarity >= 0.7 ? 'sim-high' :
+                               pair.similarity >= 0.6 ? 'sim-medium' : 'sim-low';
+
+                return `
+                    <div class="matched-pair ${pair.similarity < 0.6 ? 'low-sim' : ''}">
+                        <div class="pair-images">
+                            <div class="pair-image">
+                                <img src="${pair.source.path}" loading="lazy">
+                                <div class="label">原图</div>
+                            </div>
+                            <div class="pair-image">
+                                <img src="${pair.target.path}" loading="lazy">
+                                <div class="label">效果图</div>
+                            </div>
+                        </div>
+                        <div class="pair-info">
+                            <div class="pair-number">
+                                <span>#${pair.number}</span>
+                                <span class="similarity-indicator ${simClass}">${simPercent}%</span>
+                            </div>
+                            <div class="pair-actions">
+                                <button class="btn-unmatch" onclick="unmatchPair(${pair.number})">取消配对</button>
+                            </div>
+                            <div class="annotation-edit">
+                                <label>标注:</label>
+                                <textarea onchange="updateAnnotation(${pair.number}, this.value)">${pair.annotation}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 更新统计
+        function updateStats() {
+            document.getElementById('unmatchedSource').textContent = sourceImages.length;
+            document.getElementById('unmatchedTarget').textContent = targetImages.length;
+
+            const high = matchedPairs.filter(p => p.similarity >= 0.7).length;
+            const medium = matchedPairs.filter(p => p.similarity >= 0.6 && p.similarity < 0.7).length;
+            const low = matchedPairs.filter(p => p.similarity < 0.6).length;
+
+            document.getElementById('highSimCount').textContent = high;
+            document.getElementById('mediumSimCount').textContent = medium;
+            document.getElementById('lowSimCount').textContent = low;
+        }
+
+        // 拖拽开始
+        function handleDragStart(e) {
+            draggedElement = e.target.closest('.image-card');
+            draggedType = draggedElement.dataset.type;
+            draggedElement.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        // 拖拽结束
+        function handleDragEnd(e) {
+            if (draggedElement) {
+                draggedElement.classList.remove('dragging');
+            }
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            draggedElement = null;
+            draggedType = null;
+        }
+
+        // 拖拽经过
+        function handleDragOver(e) {
+            e.preventDefault();
+            const target = e.target.closest('.image-card');
+            if (target && target !== draggedElement) {
+                target.classList.add('drag-over');
+            }
+        }
+
+        // 放下
+        function handleDrop(e, targetType) {
+            e.preventDefault();
+            const targetCard = e.target.closest('.image-card');
+
+            if (!targetCard || !draggedElement) return;
+
+            const targetId = targetCard.dataset.id;
+            const targetItemType = targetCard.dataset.type;
+
+            // 只允许跨面板拖拽
+            if (draggedType === targetItemType) return;
+
+            // 找到对应图片
+            let sourceImg, targetImg;
+
+            if (draggedType === 'source') {
+                sourceImg = sourceImages.find(img => img.id === draggedElement.dataset.id);
+                targetImg = targetImages.find(img => img.id === targetId);
+            } else {
+                sourceImg = sourceImages.find(img => img.id === targetId);
+                targetImg = targetImages.find(img => img.id === draggedElement.dataset.id);
+            }
+
+            if (sourceImg && targetImg) {
+                // 创建新配对
+                const pair = {
+                    number: matchNumber++,
+                    source: sourceImg,
+                    target: targetImg,
+                    annotation: '无我',
+                    similarity: 0 // 手动配对没有相似度
+                };
+
+                matchedPairs.push(pair);
+
+                // 从未配对中移除
+                sourceImages = sourceImages.filter(img => img.id !== sourceImg.id);
+                targetImages = targetImages.filter(img => img.id !== targetImg.id);
+
+                renderAll();
+            }
+        }
+
+        // 取消配对
+        function unmatchPair(number) {
+            const pairIndex = matchedPairs.findIndex(p => p.number === number);
+            if (pairIndex === -1) return;
+
+            const pair = matchedPairs[pairIndex];
+
+            // 添加回未配对列表
+            sourceImages.push(pair.source);
+            targetImages.push(pair.target);
+
+            matchedPairs.splice(pairIndex, 1);
+
+            renderAll();
+        }
+
+        // 更新标注
+        function updateAnnotation(number, text) {
+            const pair = matchedPairs.find(p => p.number === number);
+            if (pair) {
+                pair.annotation = text;
+            }
+        }
+
+        // 交叉验证（针对低相似度配对）
+        async function crossVerify() {
+            const lowSimPairs = matchedPairs.filter(p => p.similarity < 0.6 && p.similarity > 0);
+
+            if (lowSimPairs.length === 0) {
+                alert('没有低相似度配对需要验证！');
+                return;
+            }
+
+            document.getElementById('verifyBody').innerHTML = `
+                <p>发现 ${lowSimPairs.length} 对低相似度配</p>
+                <p style="font-size: 12px; color: #888; margin-top: 10px;">
+                    正在分析可能的替代配对...
+                </p>
+            `;
+
+            document.getElementById('verifyModal').classList.add('active');
+
+            // 对于每个低相似度配对，查找其他可能的效果图
+            const results = [];
+
+            for (const pair of lowSimPairs) {
+                // 简单策略：查找所有未配对的效果图作为替代选项
+                const alternatives = targetImages.map(target => ({
+                    target: target,
+                    reason: '未配对的效果图'
+                }));
+
+                results.push({
+                    pair: pair,
+                    currentSim: pair.similarity,
+                    alternatives: alternatives
+                });
+            }
+
+            // 显示结果
+            const resultsDiv = document.getElementById('verifyResults');
+            resultsDiv.innerHTML = results.map((result, index) => {
+                const currentSim = (result.pair.similarity * 100).toFixed(0);
+
+                return `
+                    <div class="verify-item low-conf">
+                        <div style="margin-bottom: 10px;">
+                            <strong>#${result.pair.number}</strong> - 当前相似度: ${currentSim}%
+                            <div style="font-size: 11px; color: #888; margin-top: 4px;">
+                                ${result.pair.source.file}
+                            </div>
+                        </div>
+                        <div>
+                            <strong>建议:</strong>
+                            <ul style="margin: 5px 0; padding-left: 20px; font-size: 11px;">
+                                <li>当前配对相似度较低，建议手动检查</li>
+                                <li>可以点击"取消配对"后重新拖拽配对</li>
+                                ${result.alternatives.length > 0 ?
+                                    `<li>还有 ${result.alternatives.length} 张未配对效果图可供选择</li>` : ''}
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 关闭验证弹窗
+        function closeVerifyModal() {
+            document.getElementById('verifyModal').classList.remove('active');
+        }
+
+        // 应用验证建议（暂时只是提示用户手动操作）
+        function applyVerifySuggestions() {
+            alert('请手动在界面中拖拽调整低相似度配对\n\n建议操作：\n1. 点击低相似度配对的"取消配对"\n2. 重新拖拽原图到正确的效果图');
+            closeVerifyModal();
+        }
+
+        // 下载文件包
+        async function downloadPackage() {
+            if (matchedPairs.length === 0) {
+                alert('没有配对可下载！');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/generate_package', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(matchedPairs.map(p => ({
+                        number: p.number,
+                        start: p.source.path,
+                        end: p.target.path,
+                        annotation: p.annotation,
+                        similarity_score: p.similarity
+                    })))
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `paired_images_${matchedPairs.length}_pairs.zip`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+
+                    alert(`文件包已生成！\n共 ${matchedPairs.length} 对配对`);
+                } else {
+                    throw new Error('生成失败');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('下载失败: ' + error.message);
+            }
+        }
+
+        // 页面加载完成
+        window.addEventListener('load', () => {
+            console.log('拖拽式配对工具已加载');
+            console.log('请点击"加载自动匹配"开始使用');
+        });
+    </script>
+</body>
+</html>

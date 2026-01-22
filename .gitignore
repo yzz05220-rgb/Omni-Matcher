@@ -1,0 +1,50 @@
+# 模型与权重
+models/
+.cache/
+*.pth
+*.pt
+*.pkl
+
+# 临时上传与生成数据
+mixed_uploads/*
+!mixed_uploads/.gitkeep
+处理后原图/*
+!处理后原图/.gitkeep
+处理后效果图/*
+!处理后效果图/.gitkeep
+output_results/*
+!output_results/.gitkeep
+output/*
+data/*
+
+# Python 环境
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+
+# 系统与编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.log
+*.zip
+temp_package.zip
+api_debug.log
+debug_grid_last.jpg
+*.json
+!matched_pairs.json
+
+# 测试数据文件（根目录的1-50编号文件）
+[0-9].txt
+[0-9][0-9].txt
+[0-9].png
+[0-9][0-9].png
+*_start.png
+*_end.png

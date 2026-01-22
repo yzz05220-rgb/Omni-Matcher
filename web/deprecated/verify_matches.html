@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配对结果验证</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: #2a2a2a;
+            padding: 12px 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-item .label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .stat-item .value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .stat-item .value.high {
+            color: #4CAF50;
+        }
+
+        .stat-item .value.medium {
+            color: #FFA500;
+        }
+
+        .stat-item .value.low {
+            color: #f44336;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+        }
+
+        .btn-secondary {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #0b7dda;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #e68900;
+        }
+
+        .match-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .match-card {
+            background: #2a2a2a;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .match-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .match-card.high-sim {
+            border: 2px solid #4CAF50;
+        }
+
+        .match-card.medium-sim {
+            border: 2px solid #FFA500;
+        }
+
+        .match-card.low-sim {
+            border: 2px solid #f44336;
+        }
+
+        .match-header {
+            padding: 12px 15px;
+            background: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .match-number {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .similarity-score {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .similarity-score.high {
+            color: #4CAF50;
+        }
+
+        .similarity-score.medium {
+            color: #FFA500;
+        }
+
+        .similarity-score.low {
+            color: #f44336;
+        }
+
+        .match-images {
+            display: flex;
+            gap: 0;
+        }
+
+        .match-image {
+            flex: 1;
+            position: relative;
+        }
+
+        .match-image img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .match-image .label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            padding: 8px;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .match-footer {
+            padding: 10px 15px;
+            background: #333;
+            font-size: 11px;
+            color: #888;
+        }
+
+        .filter-section {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+        }
+
+        .filter-section h3 {
+            margin-bottom: 15px;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-size: 14px;
+        }
+
+        .filter-group input[type="range"] {
+            width: 150px;
+        }
+
+        .filter-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>配对结果验证</h1>
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="filter-section">
+        <h3>筛选选项</h3>
+        <div class="filter-controls">
+            <div class="filter-group">
+                <label>最低相似度:</label>
+                <input type="range" id="minSimilarity" min="0" max="100" value="0">
+                <span id="minSimilarityValue">0%</span>
+            </div>
+            <div class="checkbox-group">
+                <div class="filter-group">
+                    <input type="checkbox" id="showHigh" checked>
+                    <label for="showHigh">高相似度 (>70%)</label>
+                </div>
+                <div class="filter-group">
+                    <input type="checkbox" id="showMedium" checked>
+                    <label for="showMedium">中相似度 (60-70%)</label>
+                </div>
+                <div class="filter-group">
+                    <input type="checkbox" id="showLow" checked>
+                    <label for="showLow">低相似度 (<60%)</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn btn-primary" onclick="loadMatches()">加载配对数据</button>
+        <button class="btn btn-secondary" onclick="exportReport()">导出报告</button>
+        <button class="btn btn-warning" onclick="window.open('./matcher.html', '_blank')">打开手动调整工具</button>
+    </div>
+
+    <div class="match-grid" id="matchGrid"></div>
+
+    <script>
+        let matches = [];
+
+        // 加载配对数据
+        async function loadMatches() {
+            try {
+                const response = await fetch('./matched_pairs_auto_50_pairs.json');
+                matches = await response.json();
+                renderMatches();
+                updateStats();
+            } catch (error) {
+                console.error('加载失败:', error);
+                alert('加载配对数据失败！');
+            }
+        }
+
+        // 渲染配对卡片
+        function renderMatches() {
+            const grid = document.getElementById('matchGrid');
+            const minSim = parseFloat(document.getElementById('minSimilarity').value) / 100;
+            const showHigh = document.getElementById('showHigh').checked;
+            const showMedium = document.getElementById('showMedium').checked;
+            const showLow = document.getElementById('showLow').checked;
+
+            const filteredMatches = matches.filter(m => {
+                const sim = m.similarity_score;
+                if (sim < minSim) return false;
+                if (sim >= 0.7 && !showHigh) return false;
+                if (sim >= 0.6 && sim < 0.7 && !showMedium) return false;
+                if (sim < 0.6 && !showLow) return false;
+                return true;
+            });
+
+            grid.innerHTML = filteredMatches.map(m => {
+                const simClass = m.similarity_score >= 0.7 ? 'high' :
+                               m.similarity_score >= 0.6 ? 'medium' : 'low';
+                const simPercent = (m.similarity_score * 100).toFixed(1);
+
+                return `
+                    <div class="match-card ${simClass}-sim">
+                        <div class="match-header">
+                            <span class="match-number">#${m.number}</span>
+                            <span class="similarity-score ${simClass}">${simPercent}%</span>
+                        </div>
+                        <div class="match-images">
+                            <div class="match-image">
+                                <img src="${m.start.replace('./', '')}" alt="原图" loading="lazy">
+                                <div class="label">原图</div>
+                            </div>
+                            <div class="match-image">
+                                <img src="${m.end.replace('./', '')}" alt="效果图" loading="lazy">
+                                <div class="label">效果图</div>
+                            </div>
+                        </div>
+                        <div class="match-footer">
+                            ${m.start.split('/').pop().substring(0, 35)} →
+                            ${m.end.split('/').pop().substring(0, 35)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('matchGrid').innerHTML = `
+                <div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #888;">
+                    显示 ${filteredMatches.length} / ${matches.length} 对配对
+                </div>
+            ` + grid.innerHTML;
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            const scores = matches.map(m => m.similarity_score);
+            const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+            const max = Math.max(...scores);
+            const min = Math.min(...scores);
+            const highCount = matches.filter(m => m.similarity_score >= 0.7).length;
+            const mediumCount = matches.filter(m => m.similarity_score >= 0.6 && m.similarity_score < 0.7).length;
+            const lowCount = matches.filter(m => m.similarity_score < 0.6).length;
+
+            document.getElementById('stats').innerHTML = `
+                <div class="stat-item">
+                    <div class="label">总配对数</div>
+                    <div class="value">${matches.length}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">平均相似度</div>
+                    <div class="value ${(avg * 100).toFixed(0) >= 65 ? 'high' : (avg * 100).toFixed(0) >= 55 ? 'medium' : 'low'}">${(avg * 100).toFixed(1)}%</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">最高相似度</div>
+                    <div class="value high">${(max * 100).toFixed(1)}%</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">最低相似度</div>
+                    <div class="value ${(min * 100).toFixed(0) >= 60 ? 'high' : (min * 100).toFixed(0) >= 50 ? 'medium' : 'low'}">${(min * 100).toFixed(1)}%</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">高相似度 (>70%)</div>
+                    <div class="value high">${highCount}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">中相似度 (60-70%)</div>
+                    <div class="value medium">${mediumCount}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="label">低相似度 (<60%)</div>
+                    <div class="value low">${lowCount}</div>
+                </div>
+            `;
+        }
+
+        // 导出报告
+        function exportReport() {
+            if (matches.length === 0) {
+                alert('请先加载配对数据！');
+                return;
+            }
+
+            const highCount = matches.filter(m => m.similarity_score >= 0.7).length;
+            const mediumCount = matches.filter(m => m.similarity_score >= 0.6 && m.similarity_score < 0.7).length;
+            const lowCount = matches.filter(m => m.similarity_score < 0.6).length;
+
+            const report = `配对结果验证报告
+==================
+
+生成时间: ${new Date().toLocaleString('zh-CN')}
+
+总配对数: ${matches.length}
+- 高相似度 (>70%): ${highCount}
+- 中相似度 (60-70%): ${mediumCount}
+- 低相似度 (<60%): ${lowCount}
+
+详细列表:
+--------
+${matches.map(m => {
+    const sim = (m.similarity_score * 100).toFixed(1);
+    const status = m.similarity_score >= 0.7 ? '✓' : m.similarity_score >= 0.6 ? '⚠' : '✗';
+    return `#${m.number} [${sim}%] ${status}
+  原图: ${m.start.split('/').pop()}
+  效果: ${m.end.split('/').pop()}`;
+}).join('\n\n')}
+
+建议:
+-----
+1. 高相似度配对: 可以直接使用
+2. 中相似度配对: 建议人工检查
+3. 低相似度配对: 强烈建议重新配对或手动调整
+`;
+
+            const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `match_report_${new Date().toISOString().slice(0,10)}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 筛选器事件
+        document.getElementById('minSimilarity').addEventListener('input', function() {
+            document.getElementById('minSimilarityValue').textContent = this.value + '%';
+            if (matches.length > 0) renderMatches();
+        });
+
+        ['showHigh', 'showMedium', 'showLow'].forEach(id => {
+            document.getElementById(id).addEventListener('change', () => {
+                if (matches.length > 0) renderMatches();
+            });
+        });
+
+        // 页面加载时自动加载数据
+        window.addEventListener('load', () => {
+            console.log('配对验证工具已加载');
+            console.log('点击"加载配对数据"按钮开始验证');
+        });
+    </script>
+</body>
+</html>
